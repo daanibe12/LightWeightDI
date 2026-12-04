@@ -17,8 +17,16 @@ A small, self-contained dependency injection library for Swift on Apple platform
 - **Thread-safe** — internal `NSRecursiveLock` around container state; graph sessions are passed down the call stack, so concurrent resolves never borrow each other's tree; **`initialize()` waits for in-flight `resolve` calls** before clearing (0.6.10+)
 - **Graph scope** — deduplicates instances within one object tree (UseCase / Repository diamonds), isolated by owning root so navigation stacks do not collide
 - **Business containers (0.6.8+)** — optional separate `DependencyResolver` tables via `DIResolverScope` and `@Autowired(HomeDI.self)`
+- **KeyPath containers (0.6.11+)** — `DIContainer` and `DIFactory` for KeyPath injection (`@Autowired(\.home.statusUseCase)`, `@AutowiredObject(\.home.viewModel)`) and KeyPath overrides (`register(\.greeting)`), fully compatible with existing `register(Type.self)` and `@Autowired`
 
 ## Releases
+
+### 0.6.11
+
+- **New:** `DIContainer` and `DIFactory` for KeyPath-based resolution across `DependencyResolver.shared` and feature containers (`DIResolverScope` / custom `DependencyResolver` instances)
+- **New:** `@Autowired(\.home.service)` and `@AutowiredObject(\.home.viewModel)` with automatic lazy `registerIfAbsent`
+- **New:** `DependencyResolver.register(\.keyPath)` and `DIContainer.register(\.keyPath)` for overriding registrations via KeyPath
+- **Unchanged:** all existing `register(Type.self)`, `@Autowired`, `@Autowired(Scope.self)`, `init(resolver:)`, and `@AutowiredObject` APIs. See [RELEASE_NOTES_0.6.11.md](RELEASE_NOTES_0.6.11.md).
 
 ### 0.6.10
 
@@ -77,7 +85,7 @@ LightWeightDI is distributed through Swift Package Manager.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/daanibe12/LightWeightDI.git", from: "0.6.10")
+    .package(url: "https://github.com/daanibe12/LightWeightDI.git", from: "0.6.11")
 ],
 targets: [
     .target(

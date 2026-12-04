@@ -46,6 +46,12 @@ public struct AutowiredObject<ObjectType: ObservableObject>: DynamicProperty {
         _dependency = StateObject(wrappedValue: wrappedValue)
     }
 
+    /// Resolves via a `DIContainer` KeyPath.
+    public init(_ keyPath: KeyPath<DIContainer, DIFactory<ObjectType>>) {
+        let entry = DIContainer.shared[keyPath: keyPath]
+        _dependency = StateObject(wrappedValue: entry.resolve())
+    }
+
     public var wrappedValue: ObjectType {
         dependency
     }
