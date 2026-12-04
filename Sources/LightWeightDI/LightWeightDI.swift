@@ -272,7 +272,7 @@ public struct Autowired<Service> {
         prepare = nil
     }
 
-    public init<Scope: DIResolverScope>(_: Scope.Type) {
+    public init<Scope: DIScope>(_: Scope.Type) {
         resolver = Scope.shared
         prepare = nil
     }

@@ -90,7 +90,7 @@ private final class KeyPathAppSingleton {
     let id = UUID()
 }
 
-private final class KeyPathFeatureA: DIResolverScope {
+private final class KeyPathFeatureA: DIScope {
     static let shared = DependencyResolver()
     static let container = KeyPathFeatureA()
 
@@ -144,7 +144,7 @@ private final class KeyPathFeatureA: DIResolverScope {
     }
 }
 
-private final class KeyPathFeatureB: DIResolverScope {
+private final class KeyPathFeatureB: DIScope {
     static let shared = DependencyResolver()
     static let container = KeyPathFeatureB()
 

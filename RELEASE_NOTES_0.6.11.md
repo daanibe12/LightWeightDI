@@ -2,16 +2,16 @@
 
 ## Summary
 
-Adds **KeyPath-based container resolution** (`DIContainer` + `DIFactory`) on top of the existing `DependencyResolver` / `DIResolverScope` engine while keeping 100% backward compatibility with all existing APIs.
+Adds **KeyPath-based container resolution** (`DIContainer` + `DIFactory`) on top of the existing `DependencyResolver` / `DIScope` engine while keeping 100% backward compatibility with all existing APIs.
 
 ## What's new
 
 ### `DIContainer` & `DIFactory`
 
-Define typed dependencies on `DIContainer` or feature-specific containers (`DIResolverScope` or standalone `DependencyResolver` instances):
+Define typed dependencies on `DIContainer` or feature-specific containers (`DIScope` or standalone `DependencyResolver` instances):
 
 ```swift
-final class HomeDI: DIResolverScope {
+final class HomeDI: DIScope {
     static let shared = DependencyResolver()
     static let container = HomeDI()
 

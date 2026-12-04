@@ -53,7 +53,7 @@ extension DependencyResolver {
     }
 }
 
-/// A typed dependency entry bound to a `DependencyResolver` (such as a `DIResolverScope`).
+/// A typed dependency entry bound to a `DependencyResolver` (such as a `DIScope`).
 public struct DIFactory<Service> {
     public let resolver: DependencyResolver
     public let scope: ScopeType
@@ -77,7 +77,7 @@ public struct DIFactory<Service> {
         self.init(resolver: resolver, scope: scope) { _ in factory() }
     }
 
-    public init<Scope: DIResolverScope>(
+    public init<Scope: DIScope>(
         _: Scope.Type,
         scope: ScopeType = .weak,
         factory: @escaping (DependencyResolver) -> Service
@@ -85,7 +85,7 @@ public struct DIFactory<Service> {
         self.init(resolver: Scope.shared, scope: scope, factory: factory)
     }
 
-    public init<Scope: DIResolverScope>(
+    public init<Scope: DIScope>(
         _: Scope.Type,
         scope: ScopeType = .weak,
         factory: @escaping () -> Service

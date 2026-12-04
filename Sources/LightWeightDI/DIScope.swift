@@ -4,6 +4,9 @@ import Foundation
 /// are registered on a dedicated `DependencyResolver` instance.
 ///
 /// Registration-only enums must **not** conform — only scope enums like `AbcDI`.
-public protocol DIResolverScope {
+public protocol DIScope {
     static var shared: DependencyResolver { get }
 }
+
+@available(*, deprecated, renamed: "DIScope")
+public typealias DIResolverScope = DIScope
