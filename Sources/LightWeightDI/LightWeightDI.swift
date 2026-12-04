@@ -132,6 +132,17 @@ public final class DependencyResolver {
         registrations[ObjectIdentifier(type)] = DIRegistration(scope: scope, factory: factory)
     }
 
+    internal func registerIfAbsent<Service>(
+        _ type: Service.Type,
+        scope: ScopeType = .weak,
+        factory: @escaping (DependencyResolver) -> Service
+    ) {
+        lock.lock(); defer { lock.unlock() }
+        let typeKey = ObjectIdentifier(type)
+        guard registrations[typeKey] == nil else { return }
+        registrations[typeKey] = DIRegistration(scope: scope, factory: factory)
+    }
+
     /// Start a graph session with a fresh ID.
     public func startGraphSession() {
         startGraphSession(id: UUID())
@@ -248,18 +259,28 @@ public final class DependencyResolver {
 public struct Autowired<Service> {
     fileprivate var cachedValue: Service?
     private let resolver: DependencyResolver
+    private let prepare: (() -> Void)?
 
     /// 0.5 / 0.6.x compatible — always `DependencyResolver.shared`.
     public init() {
         resolver = .shared
+        prepare = nil
     }
 
     public init(resolver: DependencyResolver) {
         self.resolver = resolver
+        prepare = nil
     }
 
-    public init<Scope: DIResolverScope>(_: Scope.Type) {
+    public init<Scope: DIScope>(_: Scope.Type) {
         resolver = Scope.shared
+        prepare = nil
+    }
+
+    public init(_ keyPath: KeyPath<DIContainer, DIFactory<Service>>) {
+        let entry = DIContainer.shared[keyPath: keyPath]
+        self.resolver = entry.resolver
+        self.prepare = entry.ensureRegistered
     }
 
     /// Fallback for value-type owners (no `_enclosingInstance`).
@@ -267,6 +288,7 @@ public struct Autowired<Service> {
         mutating get {
             if let cached = cachedValue { return cached }
 
+            prepare?()
             let resolved = resolver.resolve(Service.self)
             cachedValue = resolved
             return resolved
@@ -286,6 +308,7 @@ public struct Autowired<Service> {
             let storage = object[keyPath: storageKeyPath]
             if let cached = storage.cachedValue { return cached }
 
+            storage.prepare?()
             let resolver = storage.resolver
             let graphID = DependencyResolver.graphIdentity(for: object)
 

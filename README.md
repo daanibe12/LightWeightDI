@@ -16,9 +16,18 @@ A small, self-contained dependency injection library for Swift on Apple platform
 - **Nested resolution** — factories receive the resolver so dependencies chain through the same container
 - **Thread-safe** — internal `NSRecursiveLock` around container state; graph sessions are passed down the call stack, so concurrent resolves never borrow each other's tree; **`initialize()` waits for in-flight `resolve` calls** before clearing (0.6.10+)
 - **Graph scope** — deduplicates instances within one object tree (UseCase / Repository diamonds), isolated by owning root so navigation stacks do not collide
-- **Business containers (0.6.8+)** — optional separate `DependencyResolver` tables via `DIResolverScope` and `@Autowired(HomeDI.self)`
+- **Business containers (0.6.8+)** — optional separate `DependencyResolver` tables via `DIScope` (formerly `DIResolverScope`) and `@Autowired(HomeDI.self)`
+- **KeyPath containers (0.6.11+)** — `DIContainer` and `DIFactory` for KeyPath injection (`@Autowired(\.home.statusUseCase)`, `@AutowiredObject(\.home.viewModel)`) and KeyPath overrides (`register(\.greeting)`), fully compatible with existing `register(Type.self)` and `@Autowired`
 
 ## Releases
+
+### 0.6.11
+
+- **New:** `DIContainer` and `DIFactory` for KeyPath-based resolution across `DependencyResolver.shared` and feature containers (`DIScope` / custom `DependencyResolver` instances)
+- **New:** `@Autowired(\.home.service)` and `@AutowiredObject(\.home.viewModel)` with automatic lazy `registerIfAbsent`
+- **New:** `DependencyResolver.register(\.keyPath)` and `DIContainer.register(\.keyPath)` for overriding registrations via KeyPath
+- **Renamed:** `DIResolverScope` → `DIScope` (`DIResolverScope` remains as a deprecated `typealias` for backward compatibility)
+- **Unchanged:** all existing `register(Type.self)`, `@Autowired`, `@Autowired(Scope.self)`, `init(resolver:)`, and `@AutowiredObject` APIs. See [RELEASE_NOTES_0.6.11.md](RELEASE_NOTES_0.6.11.md).
 
 ### 0.6.10
 
@@ -77,7 +86,7 @@ LightWeightDI is distributed through Swift Package Manager.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/daanibe12/LightWeightDI.git", from: "0.6.10")
+    .package(url: "https://github.com/daanibe12/LightWeightDI.git", from: "0.6.11")
 ],
 targets: [
     .target(
@@ -155,10 +164,10 @@ resolver.register(AuthService.self, scope: .application) { r in
 
 ### Business containers (0.6.8+)
 
-Use a **separate `DependencyResolver` per feature** when you want isolated registration tables. This is **`DIResolverScope`**, not `ScopeType`.
+Use a **separate `DependencyResolver` per feature** when you want isolated registration tables. This is **`DIScope`** (formerly `DIResolverScope`), not `ScopeType`.
 
 ```swift
-enum HomeDI: DIResolverScope {
+enum HomeDI: DIScope {
     static let shared = DependencyResolver()
 }
 
@@ -470,7 +479,7 @@ LightWeightDI is meant to be tested **in parallel** like any other library. `res
 | Pattern | When |
 |---------|------|
 | `DependencyResolver()` + `resolve` / `init(resolver:)` | Most unit tests |
-| `enum FeatureDI: DIResolverScope` + `@Autowired(FeatureDI.self)` | Feature code; reset `FeatureDI.shared` per test, not global `shared` |
+| `enum FeatureDI: DIScope` + `@Autowired(FeatureDI.self)` | Feature code; reset `FeatureDI.shared` per test, not global `shared` |
 | `@Autowired(resolver: testResolver)` on the SUT | Exercising `@Autowired` without touching `shared` |
 
 ```swift
