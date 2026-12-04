@@ -186,6 +186,49 @@ final class FeatureViewModel {
 - Register and inject on the **same** resolver for a given type.
 - `.application` caches are **per resolver**; `initialize()` clears **one table at a time**.
 
+### KeyPath containers (0.6.11+)
+
+Use **`DIContainer`** and **`DIFactory`** when you want KeyPath-based resolution (`@Autowired(\.home.useCase)`, `@AutowiredObject(\.home.viewModel)`) without writing a central `setUp()` list.
+
+```swift
+// 1. Shared container entries (uses DependencyResolver.shared by default)
+extension DIContainer {
+    var apiClient: DIFactory<APIClientProtocol> {
+        DIFactory(scope: .application) { APIClient() }
+    }
+
+    var home: HomeDI { HomeDI() }
+}
+
+// 2. Feature container bound to a DIScope
+final class HomeDI: DIScope {
+    static let shared = DependencyResolver()
+
+    var useCase: DIFactory<HomeUseCaseProtocol> {
+        DIFactory(Self.self, scope: .graph) { DefaultHomeUseCase() }
+    }
+
+    var viewModel: DIFactory<HomeViewModel> {
+        DIFactory(Self.self, scope: .weak) { HomeViewModel() }
+    }
+}
+
+// 3. Inject via KeyPath
+final class HomeViewModel: ObservableObject {
+    @Autowired(\.apiClient) var apiClient: APIClientProtocol
+    @Autowired(\.home.useCase) var useCase: HomeUseCaseProtocol
+}
+
+struct HomeView: View {
+    @AutowiredObject(\.home.viewModel) var viewModel: HomeViewModel
+    var body: some View { Text("Home") }
+}
+```
+
+- **Lazy auto-registration:** `DIFactory` registers itself on first resolve via `registerIfAbsent`, so `setUp()` boilerplate is optional.
+- **Test overrides:** override via `DIContainer.shared.home.useCase.register { MockUseCase() }`, `DIContainer.shared.register(\.home.useCase) { ... }`, or `DependencyResolver.shared.register(\.apiClient) { ... }`.
+- **Mixable:** KeyPath `@Autowired(\.home.useCase)` and classic `@Autowired(HomeDI.self)` / `register(Type.self)` share the same underlying `DependencyResolver` and `.graph` tree when pointing to the same container.
+
 ### When to use `(DependencyResolver) -> Service`
 
 Use the resolver parameter when the factory calls `r.resolve`. A `() -> Service` factory cannot reach the **current** container without hard-coding `DependencyResolver.shared`, which breaks isolated test containers and graph-scope sharing on a non-`shared` resolver.
