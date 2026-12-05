@@ -90,7 +90,7 @@ private final class KeyPathAppSingleton {
     let id = UUID()
 }
 
-private final class KeyPathFeatureA: DIScope {
+private final class KeyPathFeatureA: DIScope, DIKeyPathContainer {
     static let shared = DependencyResolver()
     static let container = KeyPathFeatureA()
 
@@ -232,6 +232,14 @@ private final class KeyPathStandaloneContainer {
 private final class KeyPathStandaloneOwner {
     @Autowired(\.standalone.leaf) var leafA: KeyPathLeaf
     @Autowired(\.standalone.leaf) var leafB: KeyPathLeaf
+}
+
+private typealias CustomHome = KeyPathFeatureA
+
+private final class DirectKeyPathOwner {
+    @Autowired(\CustomHome.greeting) var greeting: KeyPathGreetingService
+    @Autowired(\CustomHome.useCaseA) var useCaseA: KeyPathUseCaseA
+    @Autowired(\.featureA.useCaseB) var useCaseB: KeyPathUseCaseB
 }
 
 private extension DIContainer {
@@ -496,6 +504,21 @@ struct DIContainerKeyPathTests {
         }
         #expect(graphPairs.allSatisfy { $0.0 == $0.1 })
         #expect(Set(graphPairs.map(\.0)).count == 50)
+    }
+
+    @Test func directKeyPathContainerAndTypealiasShareGraphWithDIContainer() {
+        resetContainers()
+        let owner1 = DirectKeyPathOwner()
+        let owner2 = DirectKeyPathOwner()
+
+        #expect(owner1.greeting.message == "Hello from Feature A")
+        #expect(owner1.useCaseA.leaf.id == owner1.useCaseB.leaf.id)
+        #expect(owner1.useCaseA.leaf.id != owner2.useCaseA.leaf.id)
+
+        #if canImport(SwiftUI)
+        let vmWrapper = AutowiredObject(\CustomHome.viewModel)
+        #expect(vmWrapper.wrappedValue.title == "Initial")
+        #endif
     }
 }
 

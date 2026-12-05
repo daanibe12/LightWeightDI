@@ -1,5 +1,11 @@
 import Foundation
 
+/// Protocol for containers that can be used directly as the root of a KeyPath
+/// (e.g. `@Autowired(\HomeDI.statusUseCase)` without `extension DIContainer`).
+public protocol DIKeyPathContainer {
+    init()
+}
+
 /// Root container for KeyPath-based dependency resolution.
 ///
 /// Extend `DIContainer` to expose feature-specific containers:

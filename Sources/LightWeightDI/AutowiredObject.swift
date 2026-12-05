@@ -52,6 +52,12 @@ public struct AutowiredObject<ObjectType: ObservableObject>: DynamicProperty {
         _dependency = StateObject(wrappedValue: entry.resolve())
     }
 
+    /// Resolves via a direct `DIKeyPathContainer` KeyPath (e.g. `@AutowiredObject(\HomeDI.viewModel)`).
+    public init<Root: DIKeyPathContainer>(_ keyPath: KeyPath<Root, DIFactory<ObjectType>>) {
+        let entry = Root()[keyPath: keyPath]
+        _dependency = StateObject(wrappedValue: entry.resolve())
+    }
+
     public var wrappedValue: ObjectType {
         dependency
     }

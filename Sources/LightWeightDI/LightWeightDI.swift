@@ -283,6 +283,12 @@ public struct Autowired<Service> {
         self.prepare = entry.ensureRegistered
     }
 
+    public init<Root: DIKeyPathContainer>(_ keyPath: KeyPath<Root, DIFactory<Service>>) {
+        let entry = Root()[keyPath: keyPath]
+        self.resolver = entry.resolver
+        self.prepare = entry.ensureRegistered
+    }
+
     /// Fallback for value-type owners (no `_enclosingInstance`).
     public var wrappedValue: Service {
         mutating get {
