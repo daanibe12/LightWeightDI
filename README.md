@@ -279,6 +279,8 @@ You can adopt KeyPath containers incrementally without rewriting existing regist
   DIContainer.shared.register(\.home.useCase) { MockHomeUseCase() }
   // or on a normal resolver:
   DependencyResolver.shared.register(\.apiClient) { MockAPIClient() }
+  // classic type-based override also works for KeyPath @Autowired (and vice versa):
+  DependencyResolver.shared.register(APIClientProtocol.self) { MockAPIClient() }
   ```
 - **Override scope in tests:** `DIContainer.shared.register(\.home.useCase, scope: .application) { SpyUseCase() }` lets a test inspect the same spy instance across multiple owners.
 - **Direct property assignment:** `viewModel.useCase = MockHomeUseCase()` overrides only that instance without touching the container.

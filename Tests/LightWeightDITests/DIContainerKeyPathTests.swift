@@ -275,6 +275,10 @@ private final class SharedKeyPathOwner {
     @Autowired(\.greeting) var greeting: KeyPathGreetingService
 }
 
+private final class SharedClassicOwner {
+    @Autowired var greeting: KeyPathGreetingService
+}
+
 @Suite(.serialized)
 struct DIContainerKeyPathTests {
 
@@ -378,7 +382,9 @@ struct DIContainerKeyPathTests {
         DIContainer.shared.register(\.featureA.greeting) { MockGreeting() }
 
         let mocked = FeatureAOwner()
+        let unaffectedB = FeatureBOwner()
         #expect(mocked.greeting.message == "Mock")
+        #expect(unaffectedB.greeting.message == "Hello from Feature B")
     }
 
     @Test func valueTypeOwnerResolvesViaKeyPath() {
@@ -520,6 +526,16 @@ struct DIContainerKeyPathTests {
         #expect(vmWrapper.wrappedValue.title == "Initial")
         #endif
     }
+
+    @Test func directContainerOverrideIsolatesFromOtherContainers() {
+        resetContainers()
+        KeyPathFeatureA().greeting.register { MockGreeting() }
+
+        let directOwner = DirectKeyPathOwner()
+        let unaffectedB = FeatureBOwner()
+        #expect(directOwner.greeting.message == "Mock")
+        #expect(unaffectedB.greeting.message == "Hello from Feature B")
+    }
 }
 
 extension DependencyResolverSharedIsolationTests {
@@ -535,6 +551,23 @@ extension DependencyResolverSharedIsolationTests {
             DependencyResolver.shared.register(\.greeting) { FeatureBGreeting() }
             let overriddenOwner = SharedKeyPathOwner()
             #expect(overriddenOwner.greeting.message == "Hello from Feature B")
+        }
+
+        @Test func keyPathAndClassicRegistrationOverrideEachOtherBidirectionally() {
+            DependencyResolver.shared.initialize()
+            defer { DependencyResolver.shared.initialize() }
+
+            // 1. KeyPath @Autowired(\.greeting) overridden by classic register(Type.self)
+            DependencyResolver.shared.register(KeyPathGreetingService.self) { MockGreeting() }
+            let keyPathOwner = SharedKeyPathOwner()
+            #expect(keyPathOwner.greeting.message == "Mock")
+
+            // 2. Classic register(Type.self) + @Autowired overridden by DIContainer.shared.register(\.greeting)
+            DependencyResolver.shared.initialize()
+            DependencyResolver.shared.register(KeyPathGreetingService.self) { FeatureAGreeting() }
+            DIContainer.shared.register(\.greeting) { FeatureBGreeting() }
+            let classicOwner = SharedClassicOwner()
+            #expect(classicOwner.greeting.message == "Hello from Feature B")
         }
     }
 }
