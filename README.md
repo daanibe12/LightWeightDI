@@ -190,6 +190,17 @@ final class FeatureViewModel {
 
 Use **`DIContainer`**, **`DIKeyPathContainer`**, and **`DIFactory`** when you want KeyPath-based resolution (`@Autowired(\.home.useCase)`, `@Autowired(\Home.useCase)`, `@AutowiredObject(\.home.viewModel)`) with compile-time safety and per-feature isolation.
 
+#### Comparison: Merits of Each Style
+
+| Style | Syntax | Key Merits | Best For |
+|---|---|---|---|
+| **Classic (`DependencyResolver.shared`)** | `@Autowired var repo: Repo` | Zero `DIFactory` boilerplate; shortest property declaration; works with `setUp()` | Small apps or existing codebases already using `setUp()` |
+| **Individual Container (`DIScope`)** | `@Autowired(HomeDI.self) var repo: Repo` | Isolates `.application` / `.graph` / `initialize()` per feature or session; no `DIFactory` boilerplate; parallel-test friendly | Splitting legacy/large apps by feature or auth session without KeyPath setup |
+| **Root Container (`DIContainer` + KeyPath)** | `@Autowired(\.home.useCase) var useCase: UseCase` | Compile-time missing-registration checks; zero `setUp()`; `\.` autocomplete discovers all features from one root; easy KeyPath test overrides | Teams wanting a single `Factory`-like entry point with full autocomplete |
+| **Direct KeyPath (`DIKeyPathContainer`)** | `@Autowired(\Home.useCase) var useCase: UseCase` | All KeyPath benefits **without** `extension DIContainer`; works with `typealias` (e.g. `typealias Home = HomeDI`); self-contained per feature module | Modularized apps where each feature owns its container independently |
+
+All four styles run on the same `DependencyResolver` engine and can be mixed in the same screen tree (sharing `.graph` / `.application` caches and `register` overrides on the same container).
+
 #### Why use KeyPath containers? (Benefits & Use Cases)
 
 - **Compile-time safety:** Missing or mistyped KeyPath definitions fail at compile time instead of crashing at runtime.
