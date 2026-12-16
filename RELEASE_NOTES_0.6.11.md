@@ -11,21 +11,20 @@ Adds **KeyPath-based container resolution** (`DIContainer` + `DIFactory`) on top
 Define typed dependencies on `DIContainer` or feature-specific containers (`DIScope` or standalone `DependencyResolver` instances):
 
 ```swift
-final class HomeDI: DIScope {
+final class HomeDI: DIScope, DIKeyPathContainer {
     static let shared = DependencyResolver()
-    static let container = HomeDI()
 
     var statusUseCase: DIFactory<HomeStatusUseCase> {
-        DIFactory(HomeDI.self, scope: .graph) { DefaultHomeStatusUseCase() }
+        DIFactory(Self.self, scope: .graph) { DefaultHomeStatusUseCase() }
     }
 
     var viewModel: DIFactory<HomeViewModel> {
-        DIFactory(HomeDI.self, scope: .weak) { HomeViewModel() }
+        DIFactory(Self.self, scope: .weak) { HomeViewModel() }
     }
 }
 
 extension DIContainer {
-    var home: HomeDI { HomeDI.container }
+    var home: HomeDI { HomeDI() }
 }
 ```
 

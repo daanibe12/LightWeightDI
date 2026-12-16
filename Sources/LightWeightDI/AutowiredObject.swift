@@ -28,8 +28,9 @@ import SwiftUI
 /// > outside a view (unit tests, plain functions) therefore bypasses the
 /// > memoization that a rendered view gets.
 ///
-/// > Note: **0.6.8+** — resolution still uses `DependencyResolver.shared` only.
-/// > Scoped resolvers (`@Autowired(HomeDI.self)`) are not supported here yet.
+/// > Note: **0.6.11+** — unqualified `@AutowiredObject` uses `DependencyResolver.shared`.
+/// > For scoped containers, use KeyPath initializers (`@AutowiredObject(\.home.viewModel)`
+/// > or `@AutowiredObject(\HomeDI.viewModel)`).
 @propertyWrapper
 public struct AutowiredObject<ObjectType: ObservableObject>: DynamicProperty {
     @StateObject private var dependency: ObjectType
