@@ -824,11 +824,11 @@ struct DependencyResolverSharedIsolationTests {
     @Suite
     struct ScopedContainerTests {
 
-        private enum AbcDI: DIResolverScope {
+        private enum AbcDI: DIScope {
             static let shared = DependencyResolver()
         }
 
-        private enum OtherDI: DIResolverScope {
+        private enum OtherDI: DIScope {
             static let shared = DependencyResolver()
         }
 

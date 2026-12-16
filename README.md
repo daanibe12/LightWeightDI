@@ -16,9 +16,18 @@ A small, self-contained dependency injection library for Swift on Apple platform
 - **Nested resolution** — factories receive the resolver so dependencies chain through the same container
 - **Thread-safe** — internal `NSRecursiveLock` around container state; graph sessions are passed down the call stack, so concurrent resolves never borrow each other's tree; **`initialize()` waits for in-flight `resolve` calls** before clearing (0.6.10+)
 - **Graph scope** — deduplicates instances within one object tree (UseCase / Repository diamonds), isolated by owning root so navigation stacks do not collide
-- **Business containers (0.6.8+)** — optional separate `DependencyResolver` tables via `DIResolverScope` and `@Autowired(HomeDI.self)`
+- **Business containers (0.6.8+)** — optional separate `DependencyResolver` tables via `DIScope` (formerly `DIResolverScope`) and `@Autowired(HomeDI.self)`
+- **KeyPath containers (0.6.11+)** — `DIContainer` and `DIFactory` for KeyPath injection (`@Autowired(\.home.statusUseCase)`, `@AutowiredObject(\.home.viewModel)`) and KeyPath overrides (`register(\.greeting)`), fully compatible with existing `register(Type.self)` and `@Autowired`
 
 ## Releases
+
+### 0.6.11
+
+- **New:** `DIContainer` and `DIFactory` for KeyPath-based resolution across `DependencyResolver.shared` and feature containers (`DIScope` / custom `DependencyResolver` instances)
+- **New:** `@Autowired(\.home.service)` and `@AutowiredObject(\.home.viewModel)` with automatic lazy `registerIfAbsent`
+- **New:** `DependencyResolver.register(\.keyPath)` and `DIContainer.register(\.keyPath)` for overriding registrations via KeyPath
+- **Renamed:** `DIResolverScope` → `DIScope` (`DIResolverScope` remains as a deprecated `typealias` for backward compatibility)
+- **Unchanged:** all existing `register(Type.self)`, `@Autowired`, `@Autowired(Scope.self)`, `init(resolver:)`, and `@AutowiredObject` APIs. See [RELEASE_NOTES_0.6.11.md](RELEASE_NOTES_0.6.11.md).
 
 ### 0.6.10
 
@@ -77,7 +86,7 @@ LightWeightDI is distributed through Swift Package Manager.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/daanibe12/LightWeightDI.git", from: "0.6.10")
+    .package(url: "https://github.com/daanibe12/LightWeightDI.git", from: "0.6.11")
 ],
 targets: [
     .target(
@@ -155,10 +164,10 @@ resolver.register(AuthService.self, scope: .application) { r in
 
 ### Business containers (0.6.8+)
 
-Use a **separate `DependencyResolver` per feature** when you want isolated registration tables. This is **`DIResolverScope`**, not `ScopeType`.
+Use a **separate `DependencyResolver` per feature** when you want isolated registration tables. This is **`DIScope`** (formerly `DIResolverScope`), not `ScopeType`.
 
 ```swift
-enum HomeDI: DIResolverScope {
+enum HomeDI: DIScope {
     static let shared = DependencyResolver()
 }
 
@@ -176,6 +185,123 @@ final class FeatureViewModel {
 - **Unlabeled** `@Autowired` always uses `DependencyResolver.shared`.
 - Register and inject on the **same** resolver for a given type.
 - `.application` caches are **per resolver**; `initialize()` clears **one table at a time**.
+
+### KeyPath containers (0.6.11+)
+
+Use **`DIContainer`**, **`DIKeyPathContainer`**, and **`DIFactory`** when you want KeyPath-based resolution (`@Autowired(\.home.useCase)`, `@Autowired(\Home.useCase)`, `@AutowiredObject(\.home.viewModel)`) with compile-time safety and per-feature isolation.
+
+#### Comparison: Merits of Each Style
+
+| Style | Syntax | Key Merits | Best For |
+|---|---|---|---|
+| **Classic (`DependencyResolver.shared`)** | `@Autowired var repo: Repo` | Zero `DIFactory` boilerplate; shortest property declaration; works with `setUp()` | Small apps or existing codebases already using `setUp()` |
+| **Individual Container (`DIScope`)** | `@Autowired(HomeDI.self) var repo: Repo` | Isolates `.application` / `.graph` / `initialize()` per feature or session; no `DIFactory` boilerplate; parallel-test friendly | Splitting legacy/large apps by feature or auth session without KeyPath setup |
+| **Root Container (`DIContainer` + KeyPath)** | `@Autowired(\.home.useCase) var useCase: UseCase` | Compile-time missing-registration checks; zero `setUp()`; `\.` autocomplete discovers all features from one root; easy KeyPath test overrides | Teams wanting a single `Factory`-like entry point with full autocomplete |
+| **Direct KeyPath (`DIKeyPathContainer`)** | `@Autowired(\Home.useCase) var useCase: UseCase` | All KeyPath benefits **without** `extension DIContainer`; works with `typealias` (e.g. `typealias Home = HomeDI`); self-contained per feature module | Modularized apps where each feature owns its container independently |
+
+All four styles run on the same `DependencyResolver` engine and can be mixed in the same screen tree (sharing `.graph` / `.application` caches and `register` overrides on the same container).
+
+#### Why use KeyPath containers? (Benefits & Use Cases)
+
+- **Compile-time safety:** Missing or mistyped KeyPath definitions fail at compile time instead of crashing at runtime.
+- **Zero `setUp()` boilerplate:** `DIFactory` registers itself lazily via `registerIfAbsent` on first access.
+- **Feature & session isolation:** Split containers by feature (`HomeDI`, `LoginDI`) or auth lifecycle (`SessionDI` vs `AppDI`). Calling `SessionDI.shared.initialize()` on logout clears session-scoped `.application` caches without touching app-wide singletons.
+- **Per-owner `.graph` isolation:** Even when multiple screens stay alive (`NavigationStack` / `UINavigationController`), `.graph` dependencies stay isolated per screen tree while deduplicating diamonds inside each screen.
+- **Parallel test friendly:** Feature containers and standalone `DependencyResolver()` instances do not contend on `DependencyResolver.shared`.
+
+#### Styles & Patterns
+
+Choose the style that fits your codebase — all styles can be mixed freely:
+
+```swift
+// 1. Root DIContainer + KeyPath (short `\.home.xxx` syntax)
+extension DIContainer {
+    var apiClient: DIFactory<APIClientProtocol> {
+        DIFactory(scope: .application) { APIClient() } // uses DependencyResolver.shared
+    }
+
+    var home: HomeDI { HomeDI() }
+}
+
+// 2. Feature container (DIScope + DIKeyPathContainer)
+final class HomeDI: DIScope, DIKeyPathContainer {
+    static let shared = DependencyResolver()
+
+    var repository: DIFactory<HomeRepositoryProtocol> {
+        DIFactory(Self.self, scope: .application) { HomeRepository() }
+    }
+
+    var useCase: DIFactory<HomeUseCaseProtocol> {
+        DIFactory(Self.self, scope: .graph) { DefaultHomeUseCase() }
+    }
+
+    var viewModel: DIFactory<HomeViewModel> {
+        DIFactory(Self.self, scope: .weak) { HomeViewModel() }
+    }
+}
+
+// Optional typealias for direct KeyPath without `extension DIContainer`
+typealias Home = HomeDI
+
+// 3. Usage across UIKit, SwiftUI ObservableObject, and @Observable
+final class HomeViewModel: ObservableObject {
+    @Autowired(\.apiClient) var apiClient: APIClientProtocol      // shared via DIContainer
+    @Autowired(\.home.useCase) var useCase: HomeUseCaseProtocol   // feature via DIContainer
+    @Autowired(\Home.repository) var repo: HomeRepositoryProtocol // direct via DIKeyPathContainer + typealias
+}
+
+struct HomeView: View {
+    @AutowiredObject(\.home.viewModel) var viewModel: HomeViewModel
+    // or: @AutowiredObject(\Home.viewModel) var viewModel: HomeViewModel
+    var body: some View { Text("Home") }
+}
+
+@Observable
+final class ModernHomeViewModel {
+    @ObservationIgnored @Autowired(\.home.useCase) var useCase: HomeUseCaseProtocol
+}
+```
+
+#### Coexistence with existing `register(Type.self)`
+
+KeyPath injection and classic type-based `register(Type.self)` / `@Autowired` share the **same underlying `DependencyResolver`** and **same `.graph` / `.application` caches** whenever they target the same container:
+
+```swift
+// Legacy registration on HomeDI.shared
+HomeDI.shared.register(LegacyHelper.self, scope: .graph) { _ in LegacyHelper() }
+
+final class HybridUseCase {
+    @Autowired(\.home.repository) var repo: HomeRepositoryProtocol // KeyPath
+    @Autowired(HomeDI.self) var helper: LegacyHelper             // Classic DIScope
+}
+```
+
+You can adopt KeyPath containers incrementally without rewriting existing registrations.
+
+#### Testing & SwiftUI Preview Patterns
+
+- **Minimal setup:** Only override what the test needs; everything else auto-registers from `DIFactory`.
+- **Reset one container at a time:** Call `HomeDI.shared.initialize()` instead of wiping `DependencyResolver.shared`.
+- **Override via KeyPath:**
+  ```swift
+  HomeDI.shared.initialize()
+  DIContainer.shared.home.useCase.register { MockHomeUseCase() }
+  // or:
+  DIContainer.shared.register(\.home.useCase) { MockHomeUseCase() }
+  // or on a normal resolver:
+  DependencyResolver.shared.register(\.apiClient) { MockAPIClient() }
+  // classic type-based override also works for KeyPath @Autowired (and vice versa):
+  DependencyResolver.shared.register(APIClientProtocol.self) { MockAPIClient() }
+  ```
+- **Override scope in tests:** `DIContainer.shared.register(\.home.useCase, scope: .application) { SpyUseCase() }` lets a test inspect the same spy instance across multiple owners.
+- **Direct property assignment:** `viewModel.useCase = MockHomeUseCase()` overrides only that instance without touching the container.
+- **SwiftUI Previews:**
+  ```swift
+  #Preview {
+      let _ = DIContainer.shared.register(\.home.viewModel) { PreviewHomeViewModel() }
+      HomeView()
+  }
+  ```
 
 ### When to use `(DependencyResolver) -> Service`
 
@@ -470,7 +596,7 @@ LightWeightDI is meant to be tested **in parallel** like any other library. `res
 | Pattern | When |
 |---------|------|
 | `DependencyResolver()` + `resolve` / `init(resolver:)` | Most unit tests |
-| `enum FeatureDI: DIResolverScope` + `@Autowired(FeatureDI.self)` | Feature code; reset `FeatureDI.shared` per test, not global `shared` |
+| `enum FeatureDI: DIScope` + `@Autowired(FeatureDI.self)` | Feature code; reset `FeatureDI.shared` per test, not global `shared` |
 | `@Autowired(resolver: testResolver)` on the SUT | Exercising `@Autowired` without touching `shared` |
 
 ```swift
