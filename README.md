@@ -21,6 +21,10 @@ A small, self-contained dependency injection library for Swift on Apple platform
 
 ## Releases
 
+### 0.6.12
+
+- **Docs:** Updated `LICENSE` copyright (`2024-2026 daisuke_ebina`) and bumped the SPM pin example to `0.6.12`
+
 ### 0.6.11
 
 - **New:** `DIContainer` and `DIFactory` for KeyPath-based resolution across `DependencyResolver.shared` and feature containers (`DIScope` / custom `DependencyResolver` instances)
@@ -86,7 +90,7 @@ LightWeightDI is distributed through Swift Package Manager.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/daanibe12/LightWeightDI.git", from: "0.6.11")
+    .package(url: "https://github.com/daanibe12/LightWeightDI.git", from: "0.6.12")
 ],
 targets: [
     .target(
